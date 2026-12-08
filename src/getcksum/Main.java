@@ -3,7 +3,7 @@ package getcksum;
 //import java.awt.BorderLayout;
 //import java.awt.Container;
 import java.awt.GridLayout;
-import java.awt.TextField;
+//import java.awt.TextField;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 //import java.io.File;
@@ -20,6 +20,8 @@ import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 //import javax.swing.border.Border;
 import javax.swing.filechooser.FileNameExtensionFilter;
+import javax.swing.JTextField;
+
 
 public class Main {
 
@@ -31,8 +33,9 @@ public class Main {
 		JButton button = new JButton("File"); 
 		JButton OK_button = new JButton("OK");
 		JLabel label=new JLabel("");
-		TextField pathFiled =new TextField(18);; 
-		TextField checksumField = new TextField(18);
+		JTextField pathFiled =new JTextField(18);; 
+		JTextField checksumField = new JTextField(18);
+		checksumField.setEditable(false);
 		JPanel panel = new JPanel();
 		JPanel panel1 = new JPanel();
 		JPanel panel2 = new JPanel();
@@ -42,38 +45,49 @@ public class Main {
 		//-------------------Component---------------
 		
 		//-----action listener--------------------
-		button.addActionListener(new ActionListener()  {
-			public void actionPerformed(ActionEvent ae)  
-			{ 
-				JFileChooser chooser = new JFileChooser("C:\\Users\\ERIC2\\Desktop\\Flash_Bin");
-				chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
-				
-				FileNameExtensionFilter filter = new FileNameExtensionFilter(
-		                "*.bin", "bin");
+		button.addActionListener(new ActionListener() {
+	    public void actionPerformed(ActionEvent ae) {
+		        JFileChooser chooser = new JFileChooser();
+		        chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
+		        FileNameExtensionFilter filter = new FileNameExtensionFilter("*.bin", "bin");
 		        chooser.setFileFilter(filter);
-		        chooser.showOpenDialog(null); 
-		        String filePath=chooser.getSelectedFile().getPath();
-		        pathFiled.setText(filePath);
-		        checksumField.setText("");
-			} 
+
+		        int option = chooser.showOpenDialog(f);
+		        if (option == JFileChooser.APPROVE_OPTION && chooser.getSelectedFile() != null) {
+		            pathFiled.setText(chooser.getSelectedFile().getAbsolutePath());
+		            checksumField.setText("");
+		        }
+		    }
 		});
 		OK_button.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent ae)  
 			{ 
-				if (pathFiled.getText() != "") {
-					try {
-						Chksum chk =new Chksum(pathFiled.getText());
-						checksumField.setText(chk.getchksum());
-						UpdateWorker updateWorker = new UpdateWorker(f, progressBar);  
-				        updateWorker.execute();  
-					} catch (FileNotFoundException e) {
-						// TODO Auto-generated catch block
-						e.printStackTrace();
-					} catch (IOException e) {
-						// TODO Auto-generated catch block
-						e.printStackTrace();
-					}
+				String rawPath = pathFiled.getText().trim();
+				if (rawPath.isEmpty()) {
+				    javax.swing.JOptionPane.showMessageDialog(
+				            f,
+				            "Please select a file before clicking OK.",
+				            "No File Selected",
+				            javax.swing.JOptionPane.WARNING_MESSAGE);
+				    return;
 				}
+
+				java.io.File targetFile = new java.io.File(rawPath);
+				if (!targetFile.isFile()) {
+				    javax.swing.JOptionPane.showMessageDialog(
+				            f,
+				            "File does not exist or is not a regular file.",
+				            "Invalid File",
+				            javax.swing.JOptionPane.ERROR_MESSAGE);
+				    return;
+				}
+
+				OK_button.setEnabled(false);
+				checksumField.setText("");
+				progressBar.setValue(0);
+
+				UpdateWorker updateWorker = new UpdateWorker(f, targetFile, progressBar, checksumField, OK_button);
+				updateWorker.execute();
 		        
 			} 
 		});
