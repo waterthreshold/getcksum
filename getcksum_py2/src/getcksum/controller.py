@@ -13,6 +13,7 @@ class _WorkerMessage:
     kind: str  # "progress" | "done" | "error"
     progress: int = 0
     checksum_hex: str = ""
+    md5_hex: str = ""
     error: str = ""
 
 
@@ -27,7 +28,8 @@ class ChecksumController:
             on_path_changed=self.handle_path_changed,
             on_browse_clicked=self.handle_browse,
             on_calculate_clicked=self.handle_calculate,
-            on_copy_clicked=self.handle_copy,
+            on_copy_checksum_clicked=self.handle_copy_checksum,
+            on_copy_md5_clicked=self.handle_copy_md5,
             on_theme_toggled=self.handle_theme_toggled,
         )
         self.view.render(self.model.state)
@@ -61,15 +63,29 @@ class ChecksumController:
 
         self.model.state.is_running = True
         self.model.state.checksum_hex = ""
+        self.model.state.md5_hex = ""
         self.model.state.error_message = ""
         self.model.state.progress = 0
-        self.model.state.status_text = "Calculating checksum..."
+        self.model.state.status_text = "Calculating checksum & MD5..."
         self.view.render(self.model.state)
 
         worker = threading.Thread(target=self._run_worker, args=(target,), daemon=True)
         worker.start()
         self._schedule_poll()
+    def handle_copy_checksum(self) -> None:
+        if not self.model.state.checksum_hex:
+            return
+        self.view.copy_to_clipboard(self.model.state.checksum_hex)
+        self.model.state.status_text = f"Copied {self.model.state.checksum_hex} to clipboard."
+        self.view.render(self.model.state)
 
+    def handle_copy_md5(self) -> None:
+        if not self.model.state.md5_hex:
+            return
+        self.view.copy_to_clipboard(self.model.state.md5_hex)
+        self.model.state.status_text = f"Copied MD5 {self.model.state.md5_hex} to clipboard."
+        self.view.render(self.model.state)
+        
     def handle_copy(self) -> None:
         if not self.model.state.checksum_hex:
             return
@@ -79,11 +95,13 @@ class ChecksumController:
 
     def _run_worker(self, target: Path) -> None:
         try:
-            checksum_hex = self.model.compute_checksum(
+            checksum_hex, md5_hex = self.model.compute_checksum(
                 target,
                 on_progress=lambda pct: self._queue.put(_WorkerMessage(kind="progress", progress=pct)),
             )
-            self._queue.put(_WorkerMessage(kind="done", progress=100, checksum_hex=checksum_hex))
+            self._queue.put(
+                _WorkerMessage(kind="done", progress=100, checksum_hex=checksum_hex, md5_hex=md5_hex)
+            )
         except Exception as exc:
             self._queue.put(_WorkerMessage(kind="error", error=str(exc)))
 
@@ -101,6 +119,7 @@ class ChecksumController:
                 elif msg.kind == "done":
                     self.model.state.progress = 100
                     self.model.state.checksum_hex = msg.checksum_hex
+                    self.model.state.md5_hex = msg.md5_hex
                     self.model.state.is_running = False
                     size_str = (
                         f" ({format_byte_size(self.model.state.file_size_bytes)})"

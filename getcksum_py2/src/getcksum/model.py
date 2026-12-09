@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+import hashlib
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -8,6 +9,7 @@ class ChecksumState:
     file_path: str = ""
     file_size_bytes: Optional[int] = None
     checksum_hex: str = ""
+    md5_hex: str = ""
     progress: int = 0
     status_text: str = "Ready — select a .bin file or enter a path."
     is_running: bool = False
@@ -35,6 +37,7 @@ class ByteChecksumModel:
         cleaned = raw_path.strip()
         self.state.file_path = cleaned
         self.state.checksum_hex = ""
+        self.state.md5_hex = ""
         self.state.error_message = ""
         self.state.progress = 0
 
@@ -63,12 +66,12 @@ class ByteChecksumModel:
         self,
         target: Path,
         on_progress: Optional[Callable[[int], None]] = None,
-    ) -> str:
+    ) -> tuple[str, str]:
         total_bytes = max(1, target.stat().st_size)
         processed_bytes = 0
         total_sum = 0
         last_pct = -1
-
+        md5_hasher = hashlib.md5()
         with target.open("rb") as stream:
             while True:
                 chunk = stream.read(self.chunk_size)
@@ -76,6 +79,7 @@ class ByteChecksumModel:
                     break
 
                 total_sum += sum(chunk)
+                md5_hasher.update(chunk)
                 processed_bytes += len(chunk)
 
                 if on_progress is not None:
@@ -86,5 +90,7 @@ class ByteChecksumModel:
 
         if on_progress is not None and last_pct < 100:
             on_progress(100)
-
-        return f"0X{total_sum & 0xFFFFFFFF:08X}"
+            
+        checksum_hex = f"0X{total_sum & 0xFFFFFFFF:08X}"
+        md5_hex = md5_hasher.hexdigest().upper()
+        return checksum_hex, md5_hex
